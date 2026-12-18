@@ -1,35 +1,2265 @@
-# Gradle files
-.gradle/
-build/
-.kotlin/
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RED LEDGER — Personal Expense Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <!-- PDF.js (matching library & worker version) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            ledger: {
+              50: '#FEF2F2',
+              100: '#FEE2E2',
+              200: '#FECACA',
+              300: '#FCA5A5',
+              400: '#F87171',
+              500: '#EF4444',
+              600: '#DC2626',
+              700: '#B91C1C',
+              800: '#991B1B',
+              900: '#7F1D1D',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #F9FAFB;
+      color: #111827;
+      margin: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #F3F4F6; }
+    ::-webkit-scrollbar-thumb { background: #D1D5DB; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #9CA3AF; }
+    /* Active nav indicator */
+    .nav-btn.active {
+      background-color: #FEF2F2;
+      color: #B91C1C;
+      font-weight: 600;
+    }
+    .nav-btn.active svg { color: #DC2626; }
+    .mobile-nav-btn.active {
+      color: #DC2626;
+      font-weight: 600;
+    }
+    /* Hide sections */
+    .page-section { display: none; }
+    .page-section.active { display: block; }
+    /* Chart container heights */
+    .chart-box { position: relative; width: 100%; height: 280px; }
+    .chart-box-lg { position: relative; width: 100%; height: 360px; }
+    @media (max-width: 640px) {
+      .chart-box { height: 240px; }
+      .chart-box-lg { height: 280px; }
+    }
+    /* Toast */
+    #toast-container {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .toast-item {
+      pointer-events: auto;
+      animation: slideIn 0.2s ease-out;
+    }
+    @keyframes slideIn {
+      from { transform: translateY(-10px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    /* Real file input visually accessible inside label */
+    .file-upload-wrapper { position: relative; display: inline-block; }
+    .file-upload-wrapper input[type="file"] {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: pointer;
+    }
+    /* Visible, reliable PDF file input styling */
+    #pdfFileInput {
+      width: 100%;
+      cursor: pointer;
+    }
+    #pdfFileInput::file-selector-button {
+      margin-right: 12px;
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: 0;
+      background-color: #DC2626;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+    }
+    #pdfFileInput::file-selector-button:hover {
+      background-color: #B91C1C;
+    }
+    .dropzone-active {
+      border-color: #DC2626 !important;
+      background-color: #FEE2E2 !important;
+    }
+  </style>
+</head>
+<body class="bg-gray-50 text-gray-900 min-h-screen flex flex-col lg:flex-row">
 
-# Local configuration file (sdk path, etc)
-local.properties
+  <!-- Toast Container -->
+  <div id="toast-container"></div>
 
-# Log/OS Files
-*.log
+  <!-- Desktop Sidebar Navigation -->
+  <aside class="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-white border-r border-gray-200 z-30">
+    <div class="flex items-center gap-3 px-6 py-5 border-b border-gray-100">
+      <div class="w-9 h-9 rounded-lg bg-ledger-600 flex items-center justify-center shadow-sm">
+        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-base font-extrabold tracking-tight text-gray-900 leading-none">RED LEDGER</h1>
+        <p class="text-[11px] font-medium text-ledger-600 mt-0.5 uppercase tracking-wider">Expense Tracker</p>
+      </div>
+    </div>
 
-# Android Studio generated files and folders
-captures/
-.externalNativeBuild/
-.cxx/
-*.aab
-*.apk
-output-metadata.json
+    <nav class="flex-1 px-3 py-4 space-y-1 overflow-y-auto" aria-label="Main Navigation">
+      <button data-nav="dashboard" class="nav-btn active w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-700 hover:bg-gray-50 transition-colors">
+        <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+        Dashboard
+      </button>
+      <button data-nav="transactions" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-700 hover:bg-gray-50 transition-colors">
+        <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+        Transactions
+      </button>
+      <button data-nav="monthly" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-700 hover:bg-gray-50 transition-colors">
+        <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+        Monthly Analysis
+      </button>
+      <button data-nav="cumulative" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-700 hover:bg-gray-50 transition-colors">
+        <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"/></svg>
+        Cumulative Graph
+      </button>
+      <button data-nav="import" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-700 hover:bg-gray-50 transition-colors">
+        <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+        Import PDF
+      </button>
+      <button data-nav="budgets" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-700 hover:bg-gray-50 transition-colors">
+        <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        Budgets
+      </button>
+      <button data-nav="settings" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-700 hover:bg-gray-50 transition-colors">
+        <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        Settings & Backup
+      </button>
+    </nav>
 
-# IntelliJ
-*.iml
-.idea/
-misc.xml
-deploymentTargetDropDown.xml
-render.experimental.xml
+    <div class="p-4 border-t border-gray-100">
+      <button id="sidebar-add-btn" class="w-full py-2.5 px-4 bg-ledger-600 hover:bg-ledger-700 text-white text-sm font-semibold rounded-lg shadow-sm flex items-center justify-center gap-2 transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+        Add Expense
+      </button>
+      <p class="text-[11px] text-gray-400 text-center mt-2.5">Local-only • Currency: INR (₹)</p>
+    </div>
+  </aside>
 
-# Keystore files
-*.jks
-*.keystore
+  <!-- Main Content Area -->
+  <div class="flex-1 lg:pl-64 flex flex-col min-h-screen pb-20 lg:pb-8">
+    <!-- Top Header (Mobile + Desktop context bar) -->
+    <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-gray-200 px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-2.5 lg:hidden">
+        <div class="w-8 h-8 rounded-lg bg-ledger-600 flex items-center justify-center">
+          <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+          </svg>
+        </div>
+        <span class="font-extrabold text-gray-900 tracking-tight text-sm">RED LEDGER</span>
+      </div>
+      <h2 id="page-title" class="hidden lg:block text-lg font-bold text-gray-900">Dashboard</h2>
 
-# Google Services (e.g. APIs or Firebase)
-google-services.json
+      <div class="flex items-center gap-2">
+        <button data-nav="import" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-ledger-700 bg-ledger-50 hover:bg-ledger-100 border border-ledger-200 rounded-lg transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+          Import PDF
+        </button>
+        <button id="header-add-btn" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white bg-ledger-600 hover:bg-ledger-700 rounded-lg shadow-sm transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+          Add Expense
+        </button>
+      </div>
+    </header>
 
-# Android Profiling
-*.hprof
+    <!-- Page Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+      <!-- ==================== 1. DASHBOARD ==================== -->
+      <section id="section-dashboard" class="page-section active space-y-6">
+        <!-- Empty State Banner (shown when 0 transactions) -->
+        <div id="dashboard-empty" class="hidden bg-white border border-gray-200 rounded-2xl p-8 text-center shadow-sm">
+          <div class="w-14 h-14 mx-auto rounded-full bg-ledger-50 flex items-center justify-center mb-4">
+            <svg class="w-7 h-7 text-ledger-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          </div>
+          <h3 class="text-lg font-bold text-gray-900">Your Red Ledger is Ready</h3>
+          <p class="text-sm text-gray-500 max-w-md mx-auto mt-1.5">No expenses recorded yet. Add your first expense manually or upload a PhonePe / bank PDF statement to extract transactions automatically.</p>
+          <div class="flex flex-wrap items-center justify-center gap-3 mt-6">
+            <button onclick="openTransactionModal()" class="px-4 py-2.5 bg-ledger-600 hover:bg-ledger-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors">
+              + Add First Expense
+            </button>
+            <button data-nav="import" class="px-4 py-2.5 bg-white hover:bg-ledger-50 text-ledger-700 border border-ledger-300 text-sm font-semibold rounded-lg transition-colors">
+              Upload PDF Statement
+            </button>
+          </div>
+        </div>
+
+        <!-- KPI Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
+          <div class="bg-white border border-gray-200 rounded-xl p-5 shadow-sm">
+            <p class="text-xs font-medium text-gray-500 uppercase tracking-wider">This Month</p>
+            <p id="kpi-this-month" class="text-2xl font-extrabold text-ledger-600 mt-1.5">₹0</p>
+            <p id="kpi-this-month-label" class="text-xs text-gray-400 mt-1">—</p>
+          </div>
+          <div class="bg-white border border-gray-200 rounded-xl p-5 shadow-sm">
+            <p class="text-xs font-medium text-gray-500 uppercase tracking-wider">All Time Total</p>
+            <p id="kpi-all-time" class="text-2xl font-extrabold text-gray-900 mt-1.5">₹0</p>
+            <p id="kpi-months-count" class="text-xs text-gray-400 mt-1">0 months recorded</p>
+          </div>
+          <div class="bg-white border border-gray-200 rounded-xl p-5 shadow-sm">
+            <p class="text-xs font-medium text-gray-500 uppercase tracking-wider">Avg Daily Spend</p>
+            <p id="kpi-avg-daily" class="text-2xl font-extrabold text-gray-900 mt-1.5">₹0</p>
+            <p class="text-xs text-gray-400 mt-1">Across active span</p>
+          </div>
+          <div class="bg-white border border-gray-200 rounded-xl p-5 shadow-sm">
+            <p class="text-xs font-medium text-gray-500 uppercase tracking-wider">Top Category</p>
+            <p id="kpi-top-cat" class="text-lg font-bold text-gray-900 mt-2 truncate">—</p>
+            <p id="kpi-top-cat-amt" class="text-xs font-medium text-ledger-600 mt-1">₹0</p>
+          </div>
+          <div class="bg-white border border-gray-200 rounded-xl p-5 shadow-sm">
+            <p class="text-xs font-medium text-gray-500 uppercase tracking-wider">Transactions</p>
+            <p id="kpi-tx-count" class="text-2xl font-extrabold text-gray-900 mt-1.5">0</p>
+            <p class="text-xs text-gray-400 mt-1">Recorded expenses</p>
+          </div>
+        </div>
+
+        <!-- Charts Row -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="lg:col-span-2 bg-white border border-gray-200 rounded-xl p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-sm font-bold text-gray-900">Monthly Expense Comparison</h3>
+              <span class="text-xs text-gray-400">in INR (₹)</span>
+            </div>
+            <div class="chart-box">
+              <canvas id="chart-dashboard-monthly"></canvas>
+            </div>
+          </div>
+          <div class="bg-white border border-gray-200 rounded-xl p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-sm font-bold text-gray-900">Category Distribution</h3>
+              <span class="text-xs text-gray-400">All time</span>
+            </div>
+            <div class="chart-box">
+              <canvas id="chart-dashboard-category"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Recent Transactions -->
+        <div class="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
+          <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+            <h3 class="text-sm font-bold text-gray-900">Recent Transactions</h3>
+            <button data-nav="transactions" class="text-xs font-semibold text-ledger-600 hover:text-ledger-700">View All →</button>
+          </div>
+          <div id="dashboard-recent-list" class="divide-y divide-gray-100">
+            <p class="p-6 text-sm text-gray-400 text-center">No recent transactions.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 2. TRANSACTIONS ==================== -->
+      <section id="section-transactions" class="page-section space-y-5">
+        <div class="bg-white border border-gray-200 rounded-xl p-4 sm:p-5 shadow-sm space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <h3 class="text-base font-bold text-gray-900">All Expenses</h3>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-export-filtered-csv" class="px-3 py-1.5 text-xs font-semibold text-gray-700 bg-white border border-gray-300 hover:bg-gray-50 rounded-lg transition-colors">
+                Export Filtered CSV
+              </button>
+              <button onclick="openTransactionModal()" class="px-3 py-1.5 text-xs font-semibold text-white bg-ledger-600 hover:bg-ledger-700 rounded-lg transition-colors">
+                + Add Expense
+              </button>
+            </div>
+          </div>
+
+          <!-- Search & Filter Grid -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+            <div class="sm:col-span-2">
+              <label class="block text-[11px] font-semibold text-gray-500 uppercase mb-1">Search</label>
+              <input id="filter-search" type="text" placeholder="Description, ID, category, source..." class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ledger-500 focus:border-ledger-500">
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-gray-500 uppercase mb-1">Category</label>
+              <select id="filter-category" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-ledger-500">
+                <option value="">All Categories</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-gray-500 uppercase mb-1">From Date</label>
+              <input id="filter-from" type="date" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ledger-500">
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-gray-500 uppercase mb-1">To Date</label>
+              <input id="filter-to" type="date" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ledger-500">
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-gray-500 uppercase mb-1">Sort By</label>
+              <select id="filter-sort" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-ledger-500">
+                <option value="date-desc">Newest First</option>
+                <option value="date-asc">Oldest First</option>
+                <option value="amt-desc">Highest Amount</option>
+                <option value="amt-asc">Lowest Amount</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <input id="filter-min" type="number" step="0.01" placeholder="Min ₹" class="w-28 px-2.5 py-1.5 text-xs border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ledger-500">
+              <span class="text-gray-400 text-xs">to</span>
+              <input id="filter-max" type="number" step="0.01" placeholder="Max ₹" class="w-28 px-2.5 py-1.5 text-xs border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ledger-500">
+              <button id="btn-clear-filters" class="px-2.5 py-1.5 text-xs font-medium text-ledger-600 hover:bg-ledger-50 rounded-lg transition-colors">Clear Filters</button>
+            </div>
+            <div id="filter-summary" class="text-xs font-medium text-gray-600">0 transactions • Total: ₹0</div>
+          </div>
+        </div>
+
+        <!-- Transactions Table / List -->
+        <div class="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-gray-50 border-b border-gray-200 text-[11px] font-semibold text-gray-500 uppercase tracking-wider">
+                  <th class="px-4 py-3">Date</th>
+                  <th class="px-4 py-3">Description</th>
+                  <th class="px-4 py-3">Category</th>
+                  <th class="px-4 py-3 hidden md:table-cell">Source / ID</th>
+                  <th class="px-4 py-3 text-right">Amount</th>
+                  <th class="px-4 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="transactions-tbody" class="divide-y divide-gray-100 text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 3. MONTHLY ANALYSIS ==================== -->
+      <section id="section-monthly" class="page-section space-y-6">
+        <div class="bg-white border border-gray-200 rounded-xl p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h3 class="text-base font-bold text-gray-900">Monthly Expense Analysis</h3>
+            <p class="text-xs text-gray-500 mt-0.5">Detailed breakdown and comparison with the previous month.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="monthly-select-month" class="px-3 py-2 text-sm font-medium border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-ledger-500"></select>
+            <select id="monthly-select-year" class="px-3 py-2 text-sm font-medium border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-ledger-500"></select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+          <div class="bg-white border border-gray-200 rounded-xl p-4 shadow-sm">
+            <p class="text-[11px] font-semibold text-gray-500 uppercase">Total Expenses</p>
+            <p id="ma-total" class="text-xl font-extrabold text-ledger-600 mt-1">₹0</p>
+          </div>
+          <div class="bg-white border border-gray-200 rounded-xl p-4 shadow-sm">
+            <p class="text-[11px] font-semibold text-gray-500 uppercase">Transactions</p>
+            <p id="ma-count" class="text-xl font-extrabold text-gray-900 mt-1">0</p>
+          </div>
+          <div class="bg-white border border-gray-200 rounded-xl p-4 shadow-sm">
+            <p class="text-[11px] font-semibold text-gray-500 uppercase">Avg Transaction</p>
+            <p id="ma-avg" class="text-xl font-extrabold text-gray-900 mt-1">₹0</p>
+          </div>
+          <div class="bg-white border border-gray-200 rounded-xl p-4 shadow-sm">
+            <p class="text-[11px] font-semibold text-gray-500 uppercase">Highest Single</p>
+            <p id="ma-max" class="text-xl font-extrabold text-gray-900 mt-1">₹0</p>
+            <p id="ma-max-desc" class="text-[11px] text-gray-400 truncate mt-0.5">—</p>
+          </div>
+          <div class="bg-white border border-gray-200 rounded-xl p-4 shadow-sm">
+            <p class="text-[11px] font-semibold text-gray-500 uppercase">vs Previous Month</p>
+            <p id="ma-diff" class="text-lg font-extrabold text-gray-900 mt-1">—</p>
+            <p id="ma-diff-pct" class="text-[11px] text-gray-400 mt-0.5">No prior data</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white border border-gray-200 rounded-xl p-5 shadow-sm">
+            <h4 class="text-sm font-bold text-gray-900 mb-4">Category-wise Spending</h4>
+            <div id="ma-category-list" class="space-y-3">
+              <p class="text-sm text-gray-400 text-center py-6">No transactions for this month.</p>
+            </div>
+          </div>
+          <div class="bg-white border border-gray-200 rounded-xl p-5 shadow-sm">
+            <h4 class="text-sm font-bold text-gray-900 mb-4">Monthly Spending Trend</h4>
+            <div class="chart-box">
+              <canvas id="chart-monthly-trend"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 4. CUMULATIVE GRAPH ==================== -->
+      <section id="section-cumulative" class="page-section space-y-5">
+        <div class="bg-white border border-gray-200 rounded-xl p-4 sm:p-5 shadow-sm space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="text-base font-bold text-gray-900">Cumulative Expense Graph</h3>
+              <p class="text-xs text-gray-500 mt-0.5">Combined daily totals plotted cumulatively in chronological order.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="cum-mode" class="px-3 py-1.5 text-xs font-semibold border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-ledger-500">
+                <option value="all">All Time</option>
+                <option value="year">By Year</option>
+                <option value="month">By Month</option>
+                <option value="custom">Custom Range</option>
+              </select>
+              <select id="cum-year" class="hidden px-3 py-1.5 text-xs border border-gray-300 rounded-lg bg-white"></select>
+              <select id="cum-month" class="hidden px-3 py-1.5 text-xs border border-gray-300 rounded-lg bg-white"></select>
+              <input id="cum-from" type="date" class="hidden px-2.5 py-1.5 text-xs border border-gray-300 rounded-lg">
+              <input id="cum-to" type="date" class="hidden px-2.5 py-1.5 text-xs border border-gray-300 rounded-lg">
+            </div>
+          </div>
+
+          <!-- Selected Date Highlight Panel -->
+          <div class="bg-ledger-50 border border-ledger-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p class="text-[11px] font-semibold text-ledger-700 uppercase tracking-wider">Selected Date Summary</p>
+              <p id="cum-selected-date" class="text-sm font-bold text-gray-900 mt-0.5">Click any point on the chart below</p>
+            </div>
+            <div class="flex items-center gap-6">
+              <div>
+                <p class="text-[11px] text-gray-500">Daily Expense</p>
+                <p id="cum-selected-daily" class="text-base font-bold text-gray-900">—</p>
+              </div>
+              <div>
+                <p class="text-[11px] text-gray-500">Cumulative Total</p>
+                <p id="cum-selected-total" class="text-lg font-extrabold text-ledger-600">—</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="chart-box-lg">
+            <canvas id="chart-cumulative"></canvas>
+          </div>
+          <p id="cum-empty-note" class="hidden text-center text-sm text-gray-400 py-4">No transactions match the selected date range.</p>
+        </div>
+      </section>
+
+      <!-- ==================== 5. IMPORT PDF ==================== -->
+      <section id="section-import" class="page-section space-y-6">
+        <div class="bg-white border border-gray-200 rounded-xl p-5 sm:p-6 shadow-sm space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="text-lg font-bold text-gray-900">Import Statements</h3>
+              <p class="text-sm text-gray-500 mt-1">Upload PhonePe or bank/UPI PDF statements, or paste statement text directly. All parsing happens locally in your browser—no data leaves your device.</p>
+            </div>
+            <!-- Import Mode Tabs -->
+            <div class="inline-flex bg-gray-100 p-1 rounded-xl shrink-0 self-start sm:self-auto">
+              <button id="tab-import-pdf" type="button" class="px-3.5 py-1.5 text-xs font-bold rounded-lg bg-white text-ledger-700 shadow-sm transition-colors">PDF Upload</button>
+              <button id="tab-import-paste" type="button" class="px-3.5 py-1.5 text-xs font-semibold rounded-lg text-gray-600 hover:text-gray-900 transition-colors">Paste Statement Text</button>
+            </div>
+          </div>
+
+          <!-- TAB 1: REAL, DIRECTLY CLICKABLE PDF UPLOAD -->
+          <div id="panel-import-pdf" class="space-y-4">
+            <div id="pdf-dropzone" class="border-2 border-dashed border-ledger-300 bg-ledger-50/40 rounded-2xl p-5 sm:p-6 transition-colors">
+              <div class="flex flex-col items-center text-center space-y-3">
+                <div class="w-12 h-12 rounded-full bg-ledger-100 flex items-center justify-center">
+                  <svg class="w-6 h-6 text-ledger-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                </div>
+                <div>
+                  <p class="text-sm font-bold text-gray-900">Select or Drop PhonePe / Bank PDF Statement(s)</p>
+                  <p class="text-xs text-gray-500 mt-0.5">Directly clickable below—works on Android Chrome, mobile browsers, and desktop.</p>
+                </div>
+
+                <!-- Real, directly clickable visible file input -->
+                <div class="w-full max-w-md bg-white border border-gray-300 rounded-xl p-2 shadow-sm">
+                  <input id="pdfFileInput" type="file" accept="application/pdf,.pdf" multiple class="text-xs text-gray-700 file:cursor-pointer" aria-label="Choose PDF statement files">
+                </div>
+
+                <!-- Fallback plain label button -->
+                <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+                  <label for="pdfFileInput" class="inline-flex items-center gap-1.5 px-4 py-2 bg-white hover:bg-ledger-50 text-ledger-700 border border-ledger-300 text-xs font-bold rounded-lg cursor-pointer transition-colors">
+                    Choose PDF File(s)
+                  </label>
+                  <span class="text-[11px] text-gray-400">or drag &amp; drop PDF files into this box</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="p-3.5 bg-gray-50 border border-gray-200 rounded-lg text-xs text-gray-600 space-y-1">
+              <p><strong class="text-gray-800">PhonePe &amp; UPI Support:</strong> Automatically detects DEBIT transactions as expenses and excludes CREDIT entries (received money, cashback, refunds). Preserves all amounts including small ₹1 and large ₹70,000+ transactions.</p>
+              <p><strong class="text-gray-800">Trouble uploading?</strong> If a sandboxed preview or browser blocks PDF picking, switch to the <strong>Paste Statement Text</strong> tab above to paste copied text from your statement.</p>
+            </div>
+          </div>
+
+          <!-- TAB 2: PASTE STATEMENT TEXT FALLBACK -->
+          <div id="panel-import-paste" class="hidden space-y-3">
+            <label for="paste-statement-input" class="block text-xs font-semibold text-gray-700">Paste copied text from PhonePe / UPI / Bank statement</label>
+            <textarea id="paste-statement-input" rows="8" placeholder="Example:&#10;Jun 21, 2026  Paid to Zomato  DEBIT  ₹349.00  Transaction ID T26062112345678901234&#10;Jun 22, 2026  Mobile Recharge Jio  DEBIT  ₹299  T26062298765432101234&#10;Jun 23, 2026  Received from Friend  CREDIT  ₹500.00  (will be excluded)" class="w-full p-3 text-xs font-mono border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-ledger-500 focus:border-ledger-500"></textarea>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <p class="text-[11px] text-gray-500">Runs the exact same DEBIT/CREDIT parser, duplicate check, and review screen.</p>
+              <div class="flex items-center gap-2">
+                <button id="btn-paste-clear" type="button" class="px-3 py-2 text-xs font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg">Clear Text</button>
+                <button id="btn-paste-parse" type="button" class="px-4 py-2 text-xs font-bold text-white bg-ledger-600 hover:bg-ledger-700 rounded-lg shadow-sm">Parse Pasted Statement</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Selected Files & Live Progress Log -->
+          <div id="pdf-status-area" class="hidden mt-4 space-y-3">
+            <div class="flex items-center justify-between text-xs font-semibold text-gray-700">
+              <span id="pdf-status-text">Ready</span>
+              <span id="pdf-progress-pct">0%</span>
+            </div>
+            <div class="w-full bg-gray-200 rounded-full h-2 overflow-hidden">
+              <div id="pdf-progress-bar" class="bg-ledger-600 h-2 rounded-full transition-all duration-200" style="width: 0%"></div>
+            </div>
+            <div id="pdf-filenames" class="flex flex-wrap gap-2"></div>
+            <div id="pdf-log-box" class="max-h-36 overflow-y-auto bg-gray-900 text-gray-100 rounded-lg p-3 text-[11px] font-mono space-y-1"></div>
+            <div id="pdf-error-box" class="hidden p-3 bg-ledger-50 border border-ledger-200 rounded-lg text-xs text-ledger-800 font-medium"></div>
+          </div>
+        </div>
+
+        <!-- Transaction Review Screen -->
+        <div id="pdf-review-card" class="hidden bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
+          <div class="px-5 py-4 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gray-50">
+            <div>
+              <h4 class="text-sm font-bold text-gray-900">Review Extracted Expenses Before Importing</h4>
+              <p id="pdf-review-summary" class="text-xs text-gray-600 mt-0.5">0 debit expenses found • 0 credit entries excluded</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-review-select-all" class="px-3 py-1.5 text-xs font-semibold bg-white border border-gray-300 rounded-lg hover:bg-gray-50">Select All</button>
+              <button id="btn-review-deselect-all" class="px-3 py-1.5 text-xs font-semibold bg-white border border-gray-300 rounded-lg hover:bg-gray-50">Deselect All</button>
+              <button id="btn-review-cancel" class="px-3 py-1.5 text-xs font-semibold text-gray-600 hover:text-gray-900">Clear</button>
+              <button id="btn-import-selected" class="px-4 py-2 text-xs font-bold text-white bg-ledger-600 hover:bg-ledger-700 rounded-lg shadow-sm">
+                Import Selected Transactions
+              </button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse min-w-[760px]">
+              <thead>
+                <tr class="border-b border-gray-200 text-[11px] font-semibold text-gray-500 uppercase bg-white">
+                  <th class="px-3 py-3 w-12 text-center">Import</th>
+                  <th class="px-3 py-3 w-36">Date</th>
+                  <th class="px-3 py-3">Description</th>
+                  <th class="px-3 py-3 w-28">Amount (₹)</th>
+                  <th class="px-3 py-3 w-44">Category</th>
+                  <th class="px-3 py-3 w-40">Status / Flags</th>
+                </tr>
+              </thead>
+              <tbody id="pdf-review-tbody" class="divide-y divide-gray-100 text-xs"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 6. BUDGETS ==================== -->
+      <section id="section-budgets" class="page-section space-y-6">
+        <div class="bg-white border border-gray-200 rounded-xl p-5 shadow-sm">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+            <div>
+              <h3 class="text-base font-bold text-gray-900">Monthly Expense Budgets</h3>
+              <p class="text-xs text-gray-500 mt-0.5">Set spending limits for the current month. Budgets are strictly expense limits, never income.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <label for="budget-month-display" class="text-xs font-semibold text-gray-500">Month:</label>
+              <span id="budget-month-display" class="px-3 py-1 bg-ledger-50 text-ledger-700 text-xs font-bold rounded-lg border border-ledger-200">—</span>
+            </div>
+          </div>
+
+          <!-- Overall Monthly Budget -->
+          <div class="p-4 bg-gray-50 border border-gray-200 rounded-xl space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h4 class="text-sm font-bold text-gray-900">Overall Monthly Spending Limit</h4>
+                <p id="budget-overall-stats" class="text-xs text-gray-500 mt-0.5">Spent: ₹0 • Remaining: ₹0</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <input id="input-overall-budget" type="number" min="0" step="100" placeholder="e.g., 15000" class="w-36 px-3 py-1.5 text-sm border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-ledger-500">
+                <button id="btn-save-overall-budget" class="px-3.5 py-1.5 bg-ledger-600 hover:bg-ledger-700 text-white text-xs font-semibold rounded-lg">Save</button>
+              </div>
+            </div>
+            <div class="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
+              <div id="bar-overall-budget" class="h-3 rounded-full bg-ledger-600 transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <div id="warn-overall-budget" class="hidden text-xs font-semibold"></div>
+          </div>
+        </div>
+
+        <!-- Category Budgets -->
+        <div class="bg-white border border-gray-200 rounded-xl p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <h4 class="text-sm font-bold text-gray-900">Category-wise Monthly Limits</h4>
+            <button id="btn-save-cat-budgets" class="px-3.5 py-1.5 bg-ledger-600 hover:bg-ledger-700 text-white text-xs font-semibold rounded-lg">Save Category Budgets</button>
+          </div>
+          <div id="category-budgets-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+      </section>
+
+      <!-- ==================== 7. SETTINGS & BACKUP ==================== -->
+      <section id="section-settings" class="page-section space-y-6">
+        <!-- Privacy Notice -->
+        <div class="bg-ledger-50 border border-ledger-200 rounded-xl p-5">
+          <h3 class="text-sm font-bold text-ledger-800 flex items-center gap-2">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+            Local Storage & Privacy Notice
+          </h3>
+          <p class="text-xs text-ledger-900/80 mt-1.5 leading-relaxed">
+            All transactions, budgets, and categories are stored locally inside your browser using <strong>IndexedDB</strong>. Your financial data <strong>never leaves your device</strong> and is not sent to any external server. Local storage does not automatically sync between devices—use <strong>JSON Backup</strong> regularly to back up or transfer your ledger. An internet connection is only required to load the external Chart.js and PDF.js libraries from CDN.
+          </p>
+        </div>
+
+        <!-- Backup & Export -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="bg-white border border-gray-200 rounded-xl p-5 shadow-sm flex flex-col justify-between">
+            <div>
+              <h4 class="text-sm font-bold text-gray-900">JSON Backup</h4>
+              <p class="text-xs text-gray-500 mt-1">Download all transactions, categories, and budgets as a single backup file.</p>
+            </div>
+            <button id="btn-backup-json" class="mt-4 w-full py-2.5 bg-gray-900 hover:bg-gray-800 text-white text-xs font-semibold rounded-lg">Download JSON Backup</button>
+          </div>
+          <div class="bg-white border border-gray-200 rounded-xl p-5 shadow-sm flex flex-col justify-between">
+            <div>
+              <h4 class="text-sm font-bold text-gray-900">JSON Restore</h4>
+              <p class="text-xs text-gray-500 mt-1">Restore from a previously downloaded RED LEDGER backup file (merges safely).</p>
+            </div>
+            <div class="file-upload-wrapper w-full mt-4">
+              <label for="input-restore-json" class="block text-center w-full py-2.5 bg-white hover:bg-gray-50 text-gray-800 border border-gray-300 text-xs font-semibold rounded-lg cursor-pointer">Restore JSON File</label>
+              <input id="input-restore-json" type="file" accept="application/json,.json">
+            </div>
+          </div>
+          <div class="bg-white border border-gray-200 rounded-xl p-5 shadow-sm flex flex-col justify-between">
+            <div>
+              <h4 class="text-sm font-bold text-gray-900">CSV Export</h4>
+              <p class="text-xs text-gray-500 mt-1">Export your complete expense history as a spreadsheet-ready CSV file.</p>
+            </div>
+            <button id="btn-export-all-csv" class="mt-4 w-full py-2.5 bg-ledger-600 hover:bg-ledger-700 text-white text-xs font-semibold rounded-lg">Export All to CSV</button>
+          </div>
+        </div>
+
+        <!-- Category Management -->
+        <div class="bg-white border border-gray-200 rounded-xl p-5 shadow-sm space-y-4">
+          <h4 class="text-sm font-bold text-gray-900">Manage Expense Categories</h4>
+          <form id="form-add-category" class="flex flex-col sm:flex-row gap-2">
+            <input id="input-new-category" type="text" required placeholder="New category name (e.g., Medical, Travel)" class="flex-1 px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ledger-500">
+            <button type="submit" class="px-4 py-2 bg-ledger-600 hover:bg-ledger-700 text-white text-xs font-semibold rounded-lg">+ Add Category</button>
+          </form>
+          <div id="settings-categories-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+        </div>
+
+        <!-- Danger Zone -->
+        <div class="bg-white border border-ledger-200 rounded-xl p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h4 class="text-sm font-bold text-ledger-700">Clear All Data</h4>
+            <p class="text-xs text-gray-500 mt-0.5">Permanently delete all recorded transactions and budgets from this browser.</p>
+          </div>
+          <button id="btn-clear-all-data" class="px-4 py-2 bg-ledger-50 hover:bg-ledger-100 text-ledger-700 border border-ledger-300 text-xs font-bold rounded-lg">Clear All Data</button>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="lg:hidden fixed bottom-0 inset-x-0 bg-white border-t border-gray-200 z-30 flex items-center justify-around px-1 py-1.5 shadow-[0_-2px_10px_rgba(0,0,0,0.04)]">
+    <button data-nav="dashboard" class="mobile-nav-btn active flex flex-col items-center gap-0.5 px-2 py-1 text-[10px] text-gray-500">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+      Home
+    </button>
+    <button data-nav="transactions" class="mobile-nav-btn flex flex-col items-center gap-0.5 px-2 py-1 text-[10px] text-gray-500">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+      Txns
+    </button>
+    <button data-nav="import" class="mobile-nav-btn flex flex-col items-center gap-0.5 px-2 py-1 text-[10px] text-gray-500">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+      PDF
+    </button>
+    <button data-nav="monthly" class="mobile-nav-btn flex flex-col items-center gap-0.5 px-2 py-1 text-[10px] text-gray-500">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+      Monthly
+    </button>
+    <button data-nav="cumulative" class="mobile-nav-btn flex flex-col items-center gap-0.5 px-2 py-1 text-[10px] text-gray-500">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18"/></svg>
+      Graph
+    </button>
+    <button data-nav="budgets" class="mobile-nav-btn flex flex-col items-center gap-0.5 px-2 py-1 text-[10px] text-gray-500">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8V7m0 1v8m0 0v1"/></svg>
+      Budget
+    </button>
+    <button data-nav="settings" class="mobile-nav-btn flex flex-col items-center gap-0.5 px-2 py-1 text-[10px] text-gray-500">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+      More
+    </button>
+  </nav>
+
+  <!-- Add / Edit Transaction Modal -->
+  <div id="tx-modal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
+      <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+        <h3 id="tx-modal-title" class="text-base font-bold text-gray-900">Add Expense</h3>
+        <button id="tx-modal-close" class="p-1 text-gray-400 hover:text-gray-700 rounded-lg">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form id="tx-form" class="p-5 space-y-4">
+        <input type="hidden" id="tx-id">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">Date *</label>
+            <input id="tx-date" type="date" required class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ledger-500">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">Amount (₹) *</label>
+            <input id="tx-amount" type="number" step="0.01" min="0.01" required placeholder="0.00" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ledger-500">
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-700 mb-1">Description *</label>
+          <input id="tx-desc" type="text" required placeholder="e.g., Zomato Lunch, Jio Recharge" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ledger-500">
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="text-xs font-semibold text-gray-700">Category *</label>
+            <span id="tx-cat-suggestion" class="hidden text-[11px] font-medium text-ledger-600 cursor-pointer hover:underline"></span>
+          </div>
+          <select id="tx-category" required class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-ledger-500"></select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">Payment Source</label>
+            <input id="tx-source" type="text" placeholder="PhonePe, UPI, Cash" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ledger-500">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">Transaction ID</label>
+            <input id="tx-ref" type="text" placeholder="Optional" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-ledger-500">
+          </div>
+        </div>
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button type="button" id="tx-modal-cancel" class="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-lg">Cancel</button>
+          <button type="submit" class="px-5 py-2 text-xs font-bold text-white bg-ledger-600 hover:bg-ledger-700 rounded-lg shadow-sm">Save Expense</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-5 space-y-4">
+      <h3 id="confirm-title" class="text-base font-bold text-gray-900">Confirm Action</h3>
+      <p id="confirm-message" class="text-sm text-gray-600"></p>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button id="confirm-cancel" class="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-lg">Cancel</button>
+        <button id="confirm-ok" class="px-4 py-2 text-xs font-bold text-white bg-ledger-600 hover:bg-ledger-700 rounded-lg">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // RED LEDGER — Core Configuration & Constants
+    // =========================================================================
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    const DEFAULT_CATEGORIES = [
+      'Food & Dining', 'Groceries', 'Transportation', 'Mobile & Internet',
+      'Shopping', 'Entertainment', 'Education', 'Personal',
+      'Family', 'Subscriptions', 'Digital Purchases', 'Other'
+    ];
+
+    const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const MONTH_FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+    const CHART_PALETTE = [
+      '#DC2626', '#991B1B', '#EF4444', '#F87171', '#FCA5A5',
+      '#7F1D1D', '#B91C1C', '#4B5563', '#6B7280', '#9CA3AF',
+      '#D1D5DB', '#374151'
+    ];
+
+    // App State
+    let db = null;
+    let state = {
+      transactions: [],
+      categories: [...DEFAULT_CATEGORIES],
+      budgets: { overall: 0, categories: {} },
+      pdfDrafts: [],
+      charts: {}
+    };
+
+    // =========================================================================
+    // Formatting Helpers
+    // =========================================================================
+    function formatINR(amount) {
+      const num = Number(amount) || 0;
+      return '₹' + num.toLocaleString('en-IN', {
+        minimumFractionDigits: num % 1 !== 0 ? 2 : 0,
+        maximumFractionDigits: 2
+      });
+    }
+
+    function formatDateDisplay(isoDate) {
+      if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return isoDate || '—';
+      const [y, m, d] = isoDate.split('-').map(Number);
+      return `${String(d).padStart(2, '0')} ${MONTH_NAMES[m - 1]} ${y}`;
+    }
+
+    function formatMonthKey(key) {
+      const [y, m] = key.split('-').map(Number);
+      return `${MONTH_NAMES[m - 1]} ${y}`;
+    }
+
+    function todayISO() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function currentMonthKey() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-ledger-700 text-white'
+        : type === 'warning'
+        ? 'bg-amber-600 text-white'
+        : 'bg-gray-900 text-white';
+      el.className = `toast-item px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 ${colors}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => { el.remove(); }, 3500);
+    }
+
+    let confirmCallback = null;
+    function openConfirm(title, message, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      document.getElementById('confirm-modal').classList.remove('hidden');
+      confirmCallback = onConfirm;
+    }
+
+    // =========================================================================
+    // Auto-Categorization Engine
+    // =========================================================================
+    function suggestCategory(description) {
+      const text = (description || '').toLowerCase();
+      const rules = [
+        { cat: 'Food & Dining', keys: ['zomato', 'swiggy', 'restaurant', 'cafe', 'coffee', 'tea', 'bakery', 'pizza', 'burger', 'kfc', 'dominos', 'mcdonald', 'food', 'dining', 'biryani', 'hotel', 'eats'] },
+        { cat: 'Groceries', keys: ['blinkit', 'zepto', 'instamart', 'bigbasket', 'dmart', 'grocery', 'groceries', 'supermarket', 'vegetables', 'milk', 'dairy', 'kirana', 'reliance smart', 'more retail'] },
+        { cat: 'Mobile & Internet', keys: ['airtel', 'jio', 'vi ', 'vodafone', 'bsnl', 'recharge', 'broadband', 'wifi', 'fiber', 'mobile bill', 'postpaid', 'prepaid', 'internet'] },
+        { cat: 'Shopping', keys: ['amazon', 'flipkart', 'ekart', 'myntra', 'meesho', 'ajio', 'nykaa', 'snapdeal', 'pay on delivery', 'shopping', 'mall', 'store', 'mart', 'fashion'] },
+        { cat: 'Digital Purchases', keys: ['google play', 'app store', 'steam', 'microsoft', 'adobe', 'cloud', 'domain', 'hosting', 'digital', 'in-app'] },
+        { cat: 'Subscriptions', keys: ['netflix', 'spotify', 'prime video', 'hotstar', 'youtube premium', 'subscription', 'membership', 'apple music'] },
+        { cat: 'Transportation', keys: ['uber', 'ola', 'rapido', 'metro', 'irctc', 'railway', 'bus', 'flight', 'petrol', 'diesel', 'fuel', 'parking', 'toll', 'cab', 'auto'] },
+        { cat: 'Entertainment', keys: ['bookmyshow', 'movie', 'cinema', 'pvr', 'inox', 'game', 'gaming', 'concert', 'event'] },
+        { cat: 'Education', keys: ['school', 'college', 'tuition', 'course', 'udemy', 'coursera', 'book', 'stationery', 'exam', 'fee'] },
+        { cat: 'Family', keys: ['mom', 'dad', 'mother', 'father', 'brother', 'sister', 'family', 'home', 'rent', 'electricity', 'gas'] },
+        { cat: 'Personal', keys: ['salon', 'barber', 'gym', 'fitness', 'medicine', 'pharmacy', 'hospital', 'doctor', 'health', 'clinic'] }
+      ];
+      for (const r of rules) {
+        if (r.keys.some(k => text.includes(k))) {
+          return state.categories.includes(r.cat) ? r.cat : 'Other';
+        }
+      }
+      return 'Other';
+    }
+
+    // =========================================================================
+    // IndexedDB Storage Layer
+    // =========================================================================
+    function initDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open('RedLedgerDB', 1);
+        req.onupgradeneeded = (e) => {
+          const database = e.target.result;
+          if (!database.objectStoreNames.contains('transactions')) {
+            const txStore = database.createObjectStore('transactions', { keyPath: 'id' });
+            txStore.createIndex('date', 'date', { unique: false });
+          }
+          if (!database.objectStoreNames.contains('settings')) {
+            database.createObjectStore('settings', { keyPath: 'key' });
+          }
+        };
+        req.onsuccess = (e) => {
+          db = e.target.result;
+          resolve(db);
+        };
+        req.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function idbGetAll(storeName) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readonly');
+        const req = tx.objectStore(storeName).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function idbPut(storeName, item) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).put(item);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    function idbDelete(storeName, key) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).delete(key);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    function idbClear(storeName) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).clear();
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function loadAppData() {
+      const txList = await idbGetAll('transactions');
+      state.transactions = txList.sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0));
+
+      const settings = await idbGetAll('settings');
+      const catEntry = settings.find(s => s.key === 'categories');
+      if (catEntry && Array.isArray(catEntry.value) && catEntry.value.length > 0) {
+        state.categories = catEntry.value;
+      } else {
+        state.categories = [...DEFAULT_CATEGORIES];
+        await idbPut('settings', { key: 'categories', value: state.categories });
+      }
+      const budgetEntry = settings.find(s => s.key === 'budgets');
+      if (budgetEntry && budgetEntry.value) {
+        state.budgets = budgetEntry.value;
+      }
+    }
+
+    function generateId() {
+      return 'tx_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+    }
+
+    // =========================================================================
+    // Navigation
+    // =========================================================================
+    const PAGE_TITLES = {
+      dashboard: 'Dashboard',
+      transactions: 'Transactions',
+      monthly: 'Monthly Analysis',
+      cumulative: 'Cumulative Expense Graph',
+      import: 'Import PDF Statement',
+      budgets: 'Monthly Budgets',
+      settings: 'Settings & Backup'
+    };
+
+    function navigateTo(section) {
+      document.querySelectorAll('.page-section').forEach(s => s.classList.remove('active'));
+      const target = document.getElementById('section-' + section);
+      if (target) target.classList.add('active');
+
+      document.querySelectorAll('[data-nav]').forEach(btn => {
+        if (btn.classList.contains('nav-btn') || btn.classList.contains('mobile-nav-btn')) {
+          btn.classList.toggle('active', btn.dataset.nav === section);
+        }
+      });
+
+      document.getElementById('page-title').textContent = PAGE_TITLES[section] || 'RED LEDGER';
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      refreshAllViews();
+    }
+
+    // =========================================================================
+    // Chart Helper
+    // =========================================================================
+    function destroyChart(id) {
+      if (state.charts[id]) {
+        state.charts[id].destroy();
+        delete state.charts[id];
+      }
+    }
+
+    // =========================================================================
+    // Refresh All Views
+    // =========================================================================
+    function refreshAllViews() {
+      populateCategoryDropdowns();
+      renderDashboard();
+      renderTransactionsTable();
+      renderMonthlyAnalysis();
+      renderCumulativeGraph();
+      renderBudgets();
+      renderSettingsCategories();
+    }
+
+    function populateCategoryDropdowns() {
+      const filterCat = document.getElementById('filter-category');
+      const prevFilter = filterCat.value;
+      filterCat.innerHTML = '<option value="">All Categories</option>' +
+        state.categories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+      filterCat.value = prevFilter;
+
+      const txCat = document.getElementById('tx-category');
+      const prevTx = txCat.value;
+      txCat.innerHTML = state.categories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+      if (state.categories.includes(prevTx)) txCat.value = prevTx;
+    }
+
+    // =========================================================================
+    // 1. Render Dashboard
+    // =========================================================================
+    function renderDashboard() {
+      const txs = state.transactions;
+      const emptyEl = document.getElementById('dashboard-empty');
+      emptyEl.classList.toggle('hidden', txs.length > 0);
+
+      const curMonth = currentMonthKey();
+      const thisMonthTxs = txs.filter(t => t.date.startsWith(curMonth));
+      const thisMonthTotal = thisMonthTxs.reduce((s, t) => s + Number(t.amount), 0);
+      const allTimeTotal = txs.reduce((s, t) => s + Number(t.amount), 0);
+
+      // Unique months
+      const monthsMap = {};
+      const catMap = {};
+      txs.forEach(t => {
+        const mk = t.date.slice(0, 7);
+        monthsMap[mk] = (monthsMap[mk] || 0) + Number(t.amount);
+        catMap[t.category] = (catMap[t.category] || 0) + Number(t.amount);
+      });
+      const monthKeys = Object.keys(monthsMap).sort();
+
+      // Avg daily spend across span from earliest to latest transaction date
+      let avgDaily = 0;
+      if (txs.length > 0) {
+        const dates = txs.map(t => new Date(t.date).getTime()).sort((a, b) => a - b);
+        const days = Math.max(1, Math.round((dates[dates.length - 1] - dates[0]) / 86400000) + 1);
+        avgDaily = allTimeTotal / days;
+      }
+
+      // Top category
+      let topCat = '—', topCatAmt = 0;
+      Object.entries(catMap).forEach(([c, a]) => {
+        if (a > topCatAmt) { topCat = c; topCatAmt = a; }
+      });
+
+      document.getElementById('kpi-this-month').textContent = formatINR(thisMonthTotal);
+      document.getElementById('kpi-this-month-label').textContent = formatMonthKey(curMonth);
+      document.getElementById('kpi-all-time').textContent = formatINR(allTimeTotal);
+      document.getElementById('kpi-months-count').textContent = `${monthKeys.length} month${monthKeys.length !== 1 ? 's' : ''} recorded`;
+      document.getElementById('kpi-avg-daily').textContent = formatINR(avgDaily);
+      document.getElementById('kpi-top-cat').textContent = topCat;
+      document.getElementById('kpi-top-cat-amt').textContent = formatINR(topCatAmt);
+      document.getElementById('kpi-tx-count').textContent = txs.length.toLocaleString('en-IN');
+
+      // Monthly Comparison Bar Chart
+      destroyChart('dashMonthly');
+      const mLabels = monthKeys.map(formatMonthKey);
+      const mData = monthKeys.map(k => monthsMap[k]);
+      state.charts.dashMonthly = new Chart(document.getElementById('chart-dashboard-monthly'), {
+        type: 'bar',
+        data: {
+          labels: mLabels.length ? mLabels : ['No Data'],
+          datasets: [{
+            label: 'Monthly Expense (₹)',
+            data: mData.length ? mData : [0],
+            backgroundColor: '#DC2626',
+            hoverBackgroundColor: '#B91C1C',
+            borderRadius: 6,
+            maxBarThickness: 48
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: (ctx) => formatINR(ctx.raw) } }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              ticks: { callback: (v) => '₹' + Number(v).toLocaleString('en-IN') },
+              grid: { color: '#F3F4F6' }
+            },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+
+      // Category Doughnut Chart
+      destroyChart('dashCategory');
+      const sortedCats = Object.entries(catMap).sort((a, b) => b[1] - a[1]);
+      state.charts.dashCategory = new Chart(document.getElementById('chart-dashboard-category'), {
+        type: 'doughnut',
+        data: {
+          labels: sortedCats.length ? sortedCats.map(c => c[0]) : ['No Data'],
+          datasets: [{
+            data: sortedCats.length ? sortedCats.map(c => c[1]) : [1],
+            backgroundColor: sortedCats.length ? CHART_PALETTE : ['#E5E7EB'],
+            borderWidth: 2,
+            borderColor: '#FFFFFF'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '62%',
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => sortedCats.length ? `${ctx.label}: ${formatINR(ctx.raw)}` : 'No expenses recorded'
+              }
+            }
+          }
+        }
+      });
+
+      // Recent Transactions
+      const recentEl = document.getElementById('dashboard-recent-list');
+      const recent = txs.slice(0, 7);
+      if (recent.length === 0) {
+        recentEl.innerHTML = '<p class="p-6 text-sm text-gray-400 text-center">No recent transactions yet.</p>';
+      } else {
+        recentEl.innerHTML = recent.map(t => `
+          <div class="px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-gray-50 transition-colors">
+            <div class="min-w-0">
+              <p class="text-sm font-semibold text-gray-900 truncate">${escapeHtml(t.description)}</p>
+              <p class="text-xs text-gray-500 mt-0.5">${formatDateDisplay(t.date)} • <span class="text-ledger-700 font-medium">${escapeHtml(t.category)}</span></p>
+            </div>
+            <p class="text-sm font-bold text-gray-900 shrink-0">${formatINR(t.amount)}</p>
+          </div>
+        `).join('');
+      }
+    }
+
+    // =========================================================================
+    // 2. Render Transactions Table & Filters
+    // =========================================================================
+    function getFilteredTransactions() {
+      const search = document.getElementById('filter-search').value.trim().toLowerCase();
+      const category = document.getElementById('filter-category').value;
+      const from = document.getElementById('filter-from').value;
+      const to = document.getElementById('filter-to').value;
+      const minAmt = document.getElementById('filter-min').value;
+      const maxAmt = document.getElementById('filter-max').value;
+      const sort = document.getElementById('filter-sort').value;
+
+      let list = state.transactions.filter(t => {
+        if (search) {
+          const hay = `${t.description} ${t.category} ${t.source || ''} ${t.transactionId || ''}`.toLowerCase();
+          if (!hay.includes(search)) return false;
+        }
+        if (category && t.category !== category) return false;
+        if (from && t.date < from) return false;
+        if (to && t.date > to) return false;
+        if (minAmt !== '' && Number(t.amount) < Number(minAmt)) return false;
+        if (maxAmt !== '' && Number(t.amount) > Number(maxAmt)) return false;
+        return true;
+      });
+
+      list.sort((a, b) => {
+        if (sort === 'date-asc') return a.date.localeCompare(b.date);
+        if (sort === 'amt-desc') return Number(b.amount) - Number(a.amount);
+        if (sort === 'amt-asc') return Number(a.amount) - Number(b.amount);
+        return b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0);
+      });
+      return list;
+    }
+
+    function renderTransactionsTable() {
+      const list = getFilteredTransactions();
+      const total = list.reduce((s, t) => s + Number(t.amount), 0);
+      document.getElementById('filter-summary').textContent = `${list.length} transaction${list.length !== 1 ? 's' : ''} • Total: ${formatINR(total)}`;
+
+      const tbody = document.getElementById('transactions-tbody');
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-10 text-center text-sm text-gray-400">No expenses found matching your criteria.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = list.map(t => `
+        <tr class="hover:bg-gray-50 transition-colors">
+          <td class="px-4 py-3 whitespace-nowrap text-xs font-medium text-gray-700">${formatDateDisplay(t.date)}</td>
+          <td class="px-4 py-3 font-semibold text-gray-900 max-w-[240px] truncate" title="${escapeHtml(t.description)}">${escapeHtml(t.description)}</td>
+          <td class="px-4 py-3 whitespace-nowrap">
+            <span class="inline-block px-2 py-0.5 text-[11px] font-semibold bg-ledger-50 text-ledger-700 border border-ledger-100 rounded-md">${escapeHtml(t.category)}</span>
+          </td>
+          <td class="px-4 py-3 hidden md:table-cell text-xs text-gray-500">
+            <div>${escapeHtml(t.source || '—')}</div>
+            ${t.transactionId ? `<div class="text-[10px] font-mono text-gray-400">${escapeHtml(t.transactionId)}</div>` : ''}
+          </td>
+          <td class="px-4 py-3 text-right font-bold text-gray-900 whitespace-nowrap">${formatINR(t.amount)}</td>
+          <td class="px-4 py-3 text-right whitespace-nowrap">
+            <button onclick="openTransactionModal('${t.id}')" class="px-2 py-1 text-xs font-semibold text-gray-600 hover:text-ledger-600 hover:bg-ledger-50 rounded">Edit</button>
+            <button onclick="confirmDeleteTransaction('${t.id}')" class="px-2 py-1 text-xs font-semibold text-ledger-600 hover:bg-ledger-50 rounded ml-1">Delete</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // =========================================================================
+    // 3. Monthly Analysis
+    // =========================================================================
+    function renderMonthlyAnalysis() {
+      const mSelect = document.getElementById('monthly-select-month');
+      const ySelect = document.getElementById('monthly-select-year');
+      const now = new Date();
+
+      if (mSelect.options.length === 0) {
+        mSelect.innerHTML = MONTH_FULL.map((m, i) => `<option value="${String(i + 1).padStart(2, '0')}">${m}</option>`).join('');
+        mSelect.value = String(now.getMonth() + 1).padStart(2, '0');
+      }
+
+      const years = new Set([now.getFullYear()]);
+      state.transactions.forEach(t => years.add(Number(t.date.slice(0, 4))));
+      const sortedYears = Array.from(years).sort((a, b) => b - a);
+      const prevYearVal = ySelect.value;
+      ySelect.innerHTML = sortedYears.map(y => `<option value="${y}">${y}</option>`).join('');
+      ySelect.value = sortedYears.includes(Number(prevYearVal)) ? prevYearVal : String(now.getFullYear());
+
+      const selYear = Number(ySelect.value);
+      const selMonth = mSelect.value;
+      const key = `${selYear}-${selMonth}`;
+
+      const prevDate = new Date(selYear, Number(selMonth) - 2, 1);
+      const prevKey = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
+
+      const txs = state.transactions.filter(t => t.date.startsWith(key));
+      const prevTxs = state.transactions.filter(t => t.date.startsWith(prevKey));
+
+      const total = txs.reduce((s, t) => s + Number(t.amount), 0);
+      const prevTotal = prevTxs.reduce((s, t) => s + Number(t.amount), 0);
+      const avg = txs.length ? total / txs.length : 0;
+      let maxTx = null;
+      txs.forEach(t => { if (!maxTx || Number(t.amount) > Number(maxTx.amount)) maxTx = t; });
+
+      document.getElementById('ma-total').textContent = formatINR(total);
+      document.getElementById('ma-count').textContent = txs.length;
+      document.getElementById('ma-avg').textContent = formatINR(avg);
+      document.getElementById('ma-max').textContent = maxTx ? formatINR(maxTx.amount) : '₹0';
+      document.getElementById('ma-max-desc').textContent = maxTx ? maxTx.description : '—';
+
+      const diffEl = document.getElementById('ma-diff');
+      const pctEl = document.getElementById('ma-diff-pct');
+      if (prevTotal === 0) {
+        diffEl.textContent = '—';
+        diffEl.className = 'text-lg font-extrabold text-gray-900 mt-1';
+        pctEl.textContent = 'No prior month data';
+      } else {
+        const diff = total - prevTotal;
+        const pct = ((diff / prevTotal) * 100).toFixed(1);
+        diffEl.textContent = (diff >= 0 ? '+' : '') + formatINR(diff);
+        diffEl.className = `text-lg font-extrabold mt-1 ${diff > 0 ? 'text-ledger-600' : 'text-emerald-600'}`;
+        pctEl.textContent = `${diff >= 0 ? '+' : ''}${pct}% vs ${formatMonthKey(prevKey)}`;
+      }
+
+      // Category breakdown bars
+      const catMap = {};
+      txs.forEach(t => { catMap[t.category] = (catMap[t.category] || 0) + Number(t.amount); });
+      const sortedCats = Object.entries(catMap).sort((a, b) => b[1] - a[1]);
+      const catListEl = document.getElementById('ma-category-list');
+      if (sortedCats.length === 0) {
+        catListEl.innerHTML = '<p class="text-sm text-gray-400 text-center py-6">No transactions recorded for this month.</p>';
+      } else {
+        catListEl.innerHTML = sortedCats.map(([cat, amt]) => {
+          const pct = total > 0 ? (amt / total) * 100 : 0;
+          return `
+            <div>
+              <div class="flex items-center justify-between text-xs mb-1">
+                <span class="font-semibold text-gray-800">${escapeHtml(cat)}</span>
+                <span class="font-bold text-gray-900">${formatINR(amt)} <span class="text-gray-400 font-normal">(${pct.toFixed(1)}%)</span></span>
+              </div>
+              <div class="w-full bg-gray-100 rounded-full h-2 overflow-hidden">
+                <div class="bg-ledger-600 h-2 rounded-full" style="width:${Math.min(100, pct)}%"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Monthly Trend Chart (last 12 recorded months)
+      const allMonthsMap = {};
+      state.transactions.forEach(t => {
+        const mk = t.date.slice(0, 7);
+        allMonthsMap[mk] = (allMonthsMap[mk] || 0) + Number(t.amount);
+      });
+      const keys = Object.keys(allMonthsMap).sort().slice(-12);
+      destroyChart('monthlyTrend');
+      state.charts.monthlyTrend = new Chart(document.getElementById('chart-monthly-trend'), {
+        type: 'line',
+        data: {
+          labels: keys.length ? keys.map(formatMonthKey) : ['No Data'],
+          datasets: [{
+            label: 'Monthly Spend',
+            data: keys.length ? keys.map(k => allMonthsMap[k]) : [0],
+            borderColor: '#DC2626',
+            backgroundColor: 'rgba(220, 38, 38, 0.1)',
+            fill: true,
+            tension: 0.25,
+            pointRadius: 4,
+            pointBackgroundColor: '#DC2626'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: (ctx) => formatINR(ctx.raw) } }
+          },
+          scales: {
+            y: { beginAtZero: true, ticks: { callback: (v) => '₹' + Number(v).toLocaleString('en-IN') } }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 4. Cumulative Expense Graph
+    // =========================================================================
+    function renderCumulativeGraph() {
+      const mode = document.getElementById('cum-mode').value;
+      const ySel = document.getElementById('cum-year');
+      const mSel = document.getElementById('cum-month');
+      const fromEl = document.getElementById('cum-from');
+      const toEl = document.getElementById('cum-to');
+
+      ySel.classList.toggle('hidden', mode !== 'year' && mode !== 'month');
+      mSel.classList.toggle('hidden', mode !== 'month');
+      fromEl.classList.toggle('hidden', mode !== 'custom');
+      toEl.classList.toggle('hidden', mode !== 'custom');
+
+      const years = new Set([new Date().getFullYear()]);
+      state.transactions.forEach(t => years.add(Number(t.date.slice(0, 4))));
+      const sortedYears = Array.from(years).sort((a, b) => b - a);
+      const prevY = ySel.value;
+      ySel.innerHTML = sortedYears.map(y => `<option value="${y}">${y}</option>`).join('');
+      ySel.value = sortedYears.includes(Number(prevY)) ? prevY : String(sortedYears[0]);
+
+      if (mSel.options.length === 0) {
+        mSel.innerHTML = MONTH_NAMES.map((m, i) => `<option value="${String(i + 1).padStart(2, '0')}">${m}</option>`).join('');
+        mSel.value = String(new Date().getMonth() + 1).padStart(2, '0');
+      }
+
+      let filtered = [...state.transactions];
+      if (mode === 'year') {
+        filtered = filtered.filter(t => t.date.startsWith(ySel.value));
+      } else if (mode === 'month') {
+        filtered = filtered.filter(t => t.date.startsWith(`${ySel.value}-${mSel.value}`));
+      } else if (mode === 'custom') {
+        if (fromEl.value) filtered = filtered.filter(t => t.date >= fromEl.value);
+        if (toEl.value) filtered = filtered.filter(t => t.date <= toEl.value);
+      }
+
+      // Combine multiple transactions on the same date
+      const dailyMap = {};
+      filtered.forEach(t => {
+        dailyMap[t.date] = (dailyMap[t.date] || 0) + Number(t.amount);
+      });
+      const sortedDates = Object.keys(dailyMap).sort();
+      let running = 0;
+      const dailyArr = [];
+      const cumArr = [];
+      sortedDates.forEach(d => {
+        running += dailyMap[d];
+        dailyArr.push(dailyMap[d]);
+        cumArr.push(running);
+      });
+
+      document.getElementById('cum-empty-note').classList.toggle('hidden', sortedDates.length > 0);
+
+      destroyChart('cumulative');
+      state.charts.cumulative = new Chart(document.getElementById('chart-cumulative'), {
+        type: 'line',
+        data: {
+          labels: sortedDates.map(formatDateDisplay),
+          datasets: [{
+            label: 'Cumulative Expense (₹)',
+            data: cumArr,
+            borderColor: '#DC2626',
+            backgroundColor: 'rgba(220, 38, 38, 0.08)',
+            fill: true,
+            tension: 0.15,
+            pointRadius: 4,
+            pointHoverRadius: 7,
+            pointBackgroundColor: '#DC2626',
+            pointBorderColor: '#FFFFFF',
+            pointBorderWidth: 1.5
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          onClick: (evt, elements) => {
+            if (elements.length > 0) {
+              const idx = elements[0].index;
+              document.getElementById('cum-selected-date').textContent = formatDateDisplay(sortedDates[idx]);
+              document.getElementById('cum-selected-daily').textContent = formatINR(dailyArr[idx]);
+              document.getElementById('cum-selected-total').textContent = formatINR(cumArr[idx]);
+            }
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                title: (items) => formatDateDisplay(sortedDates[items[0].dataIndex]),
+                label: (ctx) => [
+                  `Daily Expense: ${formatINR(dailyArr[ctx.dataIndex])}`,
+                  `Cumulative Total: ${formatINR(cumArr[ctx.dataIndex])}`
+                ]
+              }
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              ticks: { callback: (v) => '₹' + Number(v).toLocaleString('en-IN') },
+              grid: { color: '#F3F4F6' }
+            },
+            x: {
+              grid: { display: false },
+              ticks: { maxRotation: 45, autoSkip: true, maxTicksLimit: 12 }
+            }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 5. PDF Statement Import & Parser (PhonePe + Generic UPI/Bank)
+    // =========================================================================
+    function formatFileSize(bytes) {
+      if (!bytes && bytes !== 0) return '';
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+
+    function appendPdfLog(message) {
+      const logBox = document.getElementById('pdf-log-box');
+      if (!logBox) return;
+      const line = document.createElement('div');
+      const time = new Date().toLocaleTimeString('en-IN', { hour12: false });
+      line.textContent = `[${time}] ${message}`;
+      logBox.appendChild(line);
+      logBox.scrollTop = logBox.scrollHeight;
+    }
+
+    function finalizeParsedDrafts(allExtracted, totalCreditsExcluded, sourceLabel) {
+      // Duplicate detection against IndexedDB records
+      state.pdfDrafts = allExtracted.map(item => {
+        const flags = [];
+        let isDup = false;
+        if (item.transactionId) {
+          if (state.transactions.some(t => t.transactionId && t.transactionId === item.transactionId)) {
+            isDup = true;
+            flags.push('Duplicate ID');
+          }
+        } else {
+          if (state.transactions.some(t => t.date === item.date && Number(t.amount) === Number(item.amount) && t.description.toLowerCase() === item.description.toLowerCase())) {
+            isDup = true;
+            flags.push('Possible Duplicate');
+          }
+        }
+        if (item.uncertain) flags.push('Review Extraction');
+        return { ...item, importChecked: !isDup, isDup, flags };
+      });
+
+      appendPdfLog(`Done (${sourceLabel}): ${allExtracted.length} DEBIT expense(s) found, ${totalCreditsExcluded} CREDIT entr${totalCreditsExcluded === 1 ? 'y' : 'ies'} excluded.`);
+      renderPdfReview(totalCreditsExcluded);
+    }
+
+    async function processPdfFiles(files) {
+      if (!files || files.length === 0) return;
+
+      const statusArea = document.getElementById('pdf-status-area');
+      const statusText = document.getElementById('pdf-status-text');
+      const pctText = document.getElementById('pdf-progress-pct');
+      const progressBar = document.getElementById('pdf-progress-bar');
+      const filenamesEl = document.getElementById('pdf-filenames');
+      const logBox = document.getElementById('pdf-log-box');
+      const errorBox = document.getElementById('pdf-error-box');
+
+      statusArea.classList.remove('hidden');
+      errorBox.classList.add('hidden');
+      errorBox.textContent = '';
+      logBox.innerHTML = '';
+      progressBar.style.width = '5%';
+      pctText.textContent = '5%';
+
+      filenamesEl.innerHTML = files.map(f =>
+        `<span class="px-2.5 py-1 bg-gray-100 border border-gray-200 rounded-md text-[11px] font-medium text-gray-700">${escapeHtml(f.name)} <span class="text-gray-400">(${formatFileSize(f.size)})</span></span>`
+      ).join('');
+      appendPdfLog(`Selected ${files.length} file(s): ${files.map(f => f.name).join(', ')}`);
+
+      if (!window.pdfjsLib) {
+        const msg = 'PDF.js library failed to load (offline or blocked CDN). Please check your internet connection or use the "Paste Statement Text" tab.';
+        errorBox.textContent = msg;
+        errorBox.classList.remove('hidden');
+        appendPdfLog('ERROR: pdfjsLib is not available.');
+        return;
+      }
+
+      // Ensure worker is configured
+      try {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      } catch (e) {
+        appendPdfLog('Note: Could not set workerSrc, will rely on disableWorker fallback if needed.');
+      }
+
+      let allExtracted = [];
+      let totalCreditsExcluded = 0;
+      let anyEmptyText = false;
+
+      try {
+        for (let fIdx = 0; fIdx < files.length; fIdx++) {
+          const file = files[fIdx];
+          statusText.textContent = `Reading ${file.name} (${fIdx + 1}/${files.length})...`;
+          appendPdfLog(`Reading file "${file.name}" (${formatFileSize(file.size)})...`);
+
+          const arrayBuffer = await file.arrayBuffer();
+          let pdf;
+          try {
+            pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+          } catch (workerErr) {
+            appendPdfLog(`Worker failed (${workerErr.message || 'CORS/sandbox'}). Retrying with disableWorker: true...`);
+            pdf = await pdfjsLib.getDocument({ data: arrayBuffer, disableWorker: true }).promise;
+          }
+
+          appendPdfLog(`Opened "${file.name}" — ${pdf.numPages} page(s).`);
+          let fullText = '';
+
+          for (let p = 1; p <= pdf.numPages; p++) {
+            statusText.textContent = `Extracting page ${p} of ${pdf.numPages} (${file.name})...`;
+            appendPdfLog(`Extracting page ${p} of ${pdf.numPages}...`);
+            const page = await pdf.getPage(p);
+            const content = await page.getTextContent();
+            const pageLines = [];
+            let lastY = null;
+            let currentLine = '';
+
+            for (const item of content.items) {
+              const y = Math.round(item.transform[5]);
+              if (lastY !== null && Math.abs(y - lastY) > 4) {
+                if (currentLine.trim()) pageLines.push(currentLine.trim());
+                currentLine = item.str;
+              } else {
+                currentLine += (currentLine ? ' ' : '') + item.str;
+              }
+              lastY = y;
+            }
+            if (currentLine.trim()) pageLines.push(currentLine.trim());
+            fullText += pageLines.join('\n') + '\n';
+
+            const pct = Math.round((((fIdx) + (p / pdf.numPages)) / files.length) * 100);
+            progressBar.style.width = pct + '%';
+            pctText.textContent = pct + '%';
+          }
+
+          if (!fullText.trim()) {
+            anyEmptyText = true;
+            appendPdfLog(`WARNING: No selectable text found in "${file.name}".`);
+            continue;
+          }
+
+          appendPdfLog(`Parsing transactions from "${file.name}"...`);
+          const parsed = parseStatementText(fullText, file.name);
+          allExtracted = allExtracted.concat(parsed.debits);
+          totalCreditsExcluded += parsed.creditsExcluded;
+        }
+
+        statusText.textContent = `Completed processing ${files.length} file${files.length > 1 ? 's' : ''}.`;
+        progressBar.style.width = '100%';
+        pctText.textContent = '100%';
+
+        if (anyEmptyText && allExtracted.length === 0) {
+          errorBox.textContent = 'No selectable text found in the uploaded PDF. It appears to be scanned or image-based. Please try copying/pasting text in the "Paste Statement Text" tab.';
+          errorBox.classList.remove('hidden');
+        } else if (allExtracted.length === 0) {
+          errorBox.textContent = `No DEBIT expense transactions could be detected (${totalCreditsExcluded} CREDIT entries excluded). Verify the PDF layout or use the "Paste Statement Text" tab.`;
+          errorBox.classList.remove('hidden');
+        }
+
+        finalizeParsedDrafts(allExtracted, totalCreditsExcluded, 'PDF');
+      } catch (err) {
+        const msg = 'Error reading PDF: ' + (err.message || 'Unknown error.') + ' You can also try the "Paste Statement Text" tab.';
+        errorBox.textContent = msg;
+        errorBox.classList.remove('hidden');
+        appendPdfLog('ERROR: ' + (err.message || 'Unknown error'));
+      }
+    }
+
+    async function handlePdfUpload(event) {
+      const files = Array.from(event.target.files || []);
+      if (files.length === 0) return;
+      try {
+        await processPdfFiles(files);
+      } finally {
+        event.target.value = '';
+      }
+    }
+
+    function handlePasteStatementParse() {
+      const text = (document.getElementById('paste-statement-input').value || '').trim();
+      const statusArea = document.getElementById('pdf-status-area');
+      const statusText = document.getElementById('pdf-status-text');
+      const pctText = document.getElementById('pdf-progress-pct');
+      const progressBar = document.getElementById('pdf-progress-bar');
+      const errorBox = document.getElementById('pdf-error-box');
+      const logBox = document.getElementById('pdf-log-box');
+
+      statusArea.classList.remove('hidden');
+      errorBox.classList.add('hidden');
+      errorBox.textContent = '';
+      logBox.innerHTML = '';
+
+      if (!text) {
+        errorBox.textContent = 'Please paste some statement text first.';
+        errorBox.classList.remove('hidden');
+        return;
+      }
+
+      statusText.textContent = 'Parsing pasted statement text...';
+      progressBar.style.width = '100%';
+      pctText.textContent = '100%';
+      appendPdfLog(`Parsing ${text.length.toLocaleString('en-IN')} characters of pasted text...`);
+
+      const parsed = parseStatementText(text, 'Pasted Statement');
+      if (parsed.debits.length === 0) {
+        errorBox.textContent = `No DEBIT expense transactions detected in pasted text (${parsed.creditsExcluded} CREDIT entries excluded). Make sure each line includes a date (e.g., 21 Jun 2026 or Jun 21, 2026) and amount (e.g., ₹349.00).`;
+        errorBox.classList.remove('hidden');
+      }
+      finalizeParsedDrafts(parsed.debits, parsed.creditsExcluded, 'Pasted Text');
+    }
+
+    function normalizeDateToISO(str) {
+      if (!str) return null;
+      str = str.trim();
+      const monthMap = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+
+      // "Jun 21, 2026" or "June 21, 2026"
+      let m = str.match(/^([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})$/);
+      if (m && monthMap[m[1].slice(0, 3).toLowerCase()]) {
+        return `${m[3]}-${String(monthMap[m[1].slice(0, 3).toLowerCase()]).padStart(2, '0')}-${String(m[2]).padStart(2, '0')}`;
+      }
+      // "21 Jun 2026" or "21-Jun-2026"
+      m = str.match(/^(\d{1,2})[\s\-]([A-Za-z]+)[\s\-](\d{4})$/);
+      if (m && monthMap[m[2].slice(0, 3).toLowerCase()]) {
+        return `${m[3]}-${String(monthMap[m[2].slice(0, 3).toLowerCase()]).padStart(2, '0')}-${String(m[1]).padStart(2, '0')}`;
+      }
+      // "21/06/2026" or "21-06-2026"
+      m = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+      if (m) {
+        return `${m[3]}-${String(m[2]).padStart(2, '0')}-${String(m[1]).padStart(2, '0')}`;
+      }
+      return null;
+    }
+
+    function parseStatementText(fullText, fileName) {
+      const lines = fullText.split('\n').map(l => l.trim()).filter(Boolean);
+      const debits = [];
+      let creditsExcluded = 0;
+
+      const dateRegex = /\b([A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}|\d{1,2}[\s\-\/][A-Za-z]{3,9}[\s\-\/]\d{4}|\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4})\b/;
+      const txIdRegex = /\b(T\d{15,26}|UTR[:\s]*[A-Za-z0-9]{10,}|[0-9]{12})\b/i;
+      const amtRegex = /(?:₹|INR|Rs\.?)\s*([\d,]+\.\d{2}|[\d,]+)/i;
+
+      // Group lines into blocks starting at a date
+      const blocks = [];
+      let currentBlock = null;
+
+      for (const line of lines) {
+        if (dateRegex.test(line)) {
+          if (currentBlock) blocks.push(currentBlock);
+          currentBlock = [line];
+        } else if (currentBlock) {
+          currentBlock.push(line);
+        }
+      }
+      if (currentBlock) blocks.push(currentBlock);
+
+      for (const block of blocks) {
+        const text = block.join(' ');
+        const dateMatch = text.match(dateRegex);
+        const isoDate = dateMatch ? normalizeDateToISO(dateMatch[1]) : null;
+        if (!isoDate) continue;
+
+        const amtMatch = text.match(amtRegex);
+        if (!amtMatch) continue;
+        const amount = parseFloat(amtMatch[1].replace(/,/g, ''));
+        if (!amount || amount <= 0) continue;
+
+        const isCredit = /\bCREDIT\b|\bCR\b|\bReceived from\b|\bCashback\b|\bRefund\b/i.test(text);
+        const isDebit = /\bDEBIT\b|\bDR\b|\bPaid to\b|\bRecharge\b|\bPurchase\b/i.test(text);
+
+        if (isCredit && !isDebit) {
+          creditsExcluded++;
+          continue;
+        }
+
+        const txIdMatch = text.match(txIdRegex);
+        const transactionId = txIdMatch ? txIdMatch[1].replace(/^UTR[:\s]*/i, '') : '';
+
+        // Clean description
+        let desc = text
+          .replace(dateRegex, '')
+          .replace(txIdRegex, '')
+          .replace(amtRegex, '')
+          .replace(/\b(DEBIT|CREDIT|Transaction ID|UTR No\.?|Paid by|XX\d+)\b/gi, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (desc.length > 90) desc = desc.slice(0, 90).trim();
+        if (!desc) desc = 'UPI Expense';
+
+        debits.push({
+          tempId: generateId(),
+          date: isoDate,
+          description: desc,
+          amount,
+          category: suggestCategory(desc),
+          transactionId,
+          source: /phonepe/i.test(fullText) || /phonepe/i.test(fileName) ? 'PhonePe' : 'PDF Import',
+          uncertain: !isDebit
+        });
+      }
+
+      return { debits, creditsExcluded };
+    }
+
+    function renderPdfReview(creditsExcluded) {
+      const card = document.getElementById('pdf-review-card');
+      const tbody = document.getElementById('pdf-review-tbody');
+      if (state.pdfDrafts.length === 0) {
+        card.classList.add('hidden');
+        return;
+      }
+      card.classList.remove('hidden');
+      const dupCount = state.pdfDrafts.filter(d => d.isDup).length;
+      document.getElementById('pdf-review-summary').textContent =
+        `${state.pdfDrafts.length} debit expenses found • ${dupCount} flagged duplicate${dupCount !== 1 ? 's' : ''} • ${creditsExcluded} credit entries excluded`;
+
+      tbody.innerHTML = state.pdfDrafts.map((d, idx) => `
+        <tr class="${d.isDup ? 'bg-amber-50/60' : 'bg-white'} hover:bg-gray-50">
+          <td class="px-3 py-2.5 text-center">
+            <input type="checkbox" data-draft-idx="${idx}" class="draft-check w-4 h-4 accent-ledger-600 rounded" ${d.importChecked ? 'checked' : ''}>
+          </td>
+          <td class="px-3 py-2.5">
+            <input type="date" data-draft-idx="${idx}" data-field="date" value="${d.date}" class="draft-input w-full px-2 py-1 border border-gray-300 rounded text-xs">
+          </td>
+          <td class="px-3 py-2.5">
+            <input type="text" data-draft-idx="${idx}" data-field="description" value="${escapeHtml(d.description)}" class="draft-input w-full px-2 py-1 border border-gray-300 rounded text-xs">
+            ${d.transactionId ? `<div class="text-[10px] font-mono text-gray-400 mt-0.5">${escapeHtml(d.transactionId)}</div>` : ''}
+          </td>
+          <td class="px-3 py-2.5">
+            <input type="number" step="0.01" data-draft-idx="${idx}" data-field="amount" value="${d.amount}" class="draft-input w-full px-2 py-1 border border-gray-300 rounded text-xs font-semibold">
+          </td>
+          <td class="px-3 py-2.5">
+            <select data-draft-idx="${idx}" data-field="category" class="draft-input w-full px-2 py-1 border border-gray-300 rounded text-xs bg-white">
+              ${state.categories.map(c => `<option value="${escapeHtml(c)}" ${c === d.category ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+            </select>
+          </td>
+          <td class="px-3 py-2.5">
+            ${d.flags.length
+              ? d.flags.map(f => `<span class="inline-block px-2 py-0.5 mr-1 mb-1 text-[10px] font-bold rounded ${f.includes('Duplicate') ? 'bg-amber-100 text-amber-800' : 'bg-ledger-100 text-ledger-700'}">${escapeHtml(f)}</span>`).join('')
+              : '<span class="text-emerald-700 font-semibold text-[11px]">Ready</span>'
+            }
+          </td>
+        </tr>
+      `).join('');
+
+      tbody.querySelectorAll('.draft-check').forEach(el => {
+        el.addEventListener('change', (e) => {
+          state.pdfDrafts[Number(e.target.dataset.draftIdx)].importChecked = e.target.checked;
+        });
+      });
+      tbody.querySelectorAll('.draft-input').forEach(el => {
+        el.addEventListener('change', (e) => {
+          const i = Number(e.target.dataset.draftIdx);
+          const f = e.target.dataset.field;
+          state.pdfDrafts[i][f] = f === 'amount' ? parseFloat(e.target.value) || 0 : e.target.value;
+        });
+      });
+    }
+
+    async function importSelectedDrafts() {
+      const toImport = state.pdfDrafts.filter(d => d.importChecked && d.amount > 0 && d.date);
+      if (toImport.length === 0) {
+        showToast('No transactions selected to import.', 'warning');
+        return;
+      }
+      for (const d of toImport) {
+        await idbPut('transactions', {
+          id: generateId(),
+          date: d.date,
+          description: d.description.trim() || 'UPI Expense',
+          amount: Number(d.amount),
+          category: d.category || 'Other',
+          transactionId: d.transactionId || '',
+          source: d.source || 'PDF Import',
+          createdAt: Date.now()
+        });
+      }
+      state.pdfDrafts = [];
+      document.getElementById('pdf-review-card').classList.add('hidden');
+      await loadAppData();
+      refreshAllViews();
+      showToast(`Imported ${toImport.length} expense${toImport.length > 1 ? 's' : ''} successfully!`);
+    }
+
+    // =========================================================================
+    // 6. Monthly Budgets
+    // =========================================================================
+    function renderBudgets() {
+      const curMonth = currentMonthKey();
+      document.getElementById('budget-month-display').textContent = formatMonthKey(curMonth);
+
+      const thisMonthTxs = state.transactions.filter(t => t.date.startsWith(curMonth));
+      const totalSpent = thisMonthTxs.reduce((s, t) => s + Number(t.amount), 0);
+      const overallLimit = Number(state.budgets.overall) || 0;
+
+      document.getElementById('input-overall-budget').value = overallLimit > 0 ? overallLimit : '';
+      const remaining = overallLimit - totalSpent;
+      const pct = overallLimit > 0 ? (totalSpent / overallLimit) * 100 : 0;
+
+      document.getElementById('budget-overall-stats').textContent = overallLimit > 0
+        ? `Spent: ${formatINR(totalSpent)} • Remaining: ${formatINR(Math.max(0, remaining))} (${pct.toFixed(1)}%)`
+        : `Spent: ${formatINR(totalSpent)} • No overall limit set`;
+
+      const bar = document.getElementById('bar-overall-budget');
+      bar.style.width = `${Math.min(100, pct)}%`;
+      bar.className = `h-3 rounded-full transition-all duration-300 ${pct >= 100 ? 'bg-ledger-700' : pct >= 80 ? 'bg-amber-500' : 'bg-ledger-600'}`;
+
+      const warn = document.getElementById('warn-overall-budget');
+      if (overallLimit > 0 && pct >= 100) {
+        warn.textContent = `Warning: You have exceeded your overall monthly budget by ${formatINR(totalSpent - overallLimit)}.`;
+        warn.className = 'text-xs font-semibold text-ledger-700';
+        warn.classList.remove('hidden');
+      } else if (overallLimit > 0 && pct >= 80) {
+        warn.textContent = `Approaching Limit: ${pct.toFixed(1)}% of your monthly budget has been used.`;
+        warn.className = 'text-xs font-semibold text-amber-700';
+        warn.classList.remove('hidden');
+      } else {
+        warn.classList.add('hidden');
+      }
+
+      // Category budgets
+      const catSpent = {};
+      thisMonthTxs.forEach(t => { catSpent[t.category] = (catSpent[t.category] || 0) + Number(t.amount); });
+      const listEl = document.getElementById('category-budgets-list');
+      listEl.innerHTML = state.categories.map(cat => {
+        const limit = Number(state.budgets.categories[cat]) || 0;
+        const spent = catSpent[cat] || 0;
+        const cPct = limit > 0 ? (spent / limit) * 100 : 0;
+        return `
+          <div class="p-3.5 border border-gray-200 rounded-xl space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-gray-800">${escapeHtml(cat)}</span>
+              <input type="number" min="0" step="100" data-cat-budget="${escapeHtml(cat)}" value="${limit > 0 ? limit : ''}" placeholder="Limit ₹" class="w-24 px-2 py-1 text-xs border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-ledger-500">
+            </div>
+            <div class="w-full bg-gray-100 rounded-full h-2 overflow-hidden">
+              <div class="h-2 rounded-full ${cPct >= 100 ? 'bg-ledger-700' : cPct >= 80 ? 'bg-amber-500' : 'bg-ledger-500'}" style="width:${Math.min(100, cPct)}%"></div>
+            </div>
+            <div class="flex items-center justify-between text-[11px] text-gray-500">
+              <span>Spent: ${formatINR(spent)}</span>
+              <span class="${limit > 0 && cPct >= 100 ? 'text-ledger-700 font-bold' : ''}">${limit > 0 ? `${cPct.toFixed(0)}% of ${formatINR(limit)}` : 'No limit'}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 7. Settings, Categories, Backup & CSV Export
+    // =========================================================================
+    function renderSettingsCategories() {
+      const container = document.getElementById('settings-categories-list');
+      container.innerHTML = state.categories.map(cat => `
+        <div class="flex items-center justify-between px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg text-xs">
+          <span class="font-semibold text-gray-800">${escapeHtml(cat)}</span>
+          ${cat !== 'Other'
+            ? `<button onclick="deleteCategory('${escapeHtml(cat).replace(/'/g, "\\'")}')" class="text-ledger-600 hover:underline font-medium">Remove</button>`
+            : '<span class="text-gray-400 text-[10px]">Default</span>'}
+        </div>
+      `).join('');
+    }
+
+    async function deleteCategory(cat) {
+      openConfirm('Remove Category', `Remove "${cat}"? Existing transactions using it will remain intact.`, async () => {
+        state.categories = state.categories.filter(c => c !== cat);
+        await idbPut('settings', { key: 'categories', value: state.categories });
+        refreshAllViews();
+        showToast('Category removed.');
+      });
+    }
+
+    function downloadFile(content, filename, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportCSV(list, filename) {
+      if (list.length === 0) {
+        showToast('No transactions to export.', 'warning');
+        return;
+      }
+      const header = ['Date', 'Description', 'Amount (INR)', 'Category', 'Payment Source', 'Transaction ID'];
+      const rows = list.map(t => [
+        formatDateDisplay(t.date),
+        `"${String(t.description || '').replace(/"/g, '""')}"`,
+        t.amount,
+        `"${String(t.category || '').replace(/"/g, '""')}"`,
+        `"${String(t.source || '').replace(/"/g, '""')}"`,
+        `"${String(t.transactionId || '').replace(/"/g, '""')}"`
+      ].join(','));
+      downloadFile([header.join(','), ...rows].join('\n'), filename, 'text/csv;charset=utf-8;');
+      showToast(`Exported ${list.length} rows to CSV.`);
+    }
+
+    // =========================================================================
+    // Add / Edit Transaction Modal Logic
+    // =========================================================================
+    function openTransactionModal(id = null) {
+      const modal = document.getElementById('tx-modal');
+      const title = document.getElementById('tx-modal-title');
+      document.getElementById('tx-cat-suggestion').classList.add('hidden');
+      populateCategoryDropdowns();
+
+      if (id) {
+        const tx = state.transactions.find(t => t.id === id);
+        if (!tx) return;
+        title.textContent = 'Edit Expense';
+        document.getElementById('tx-id').value = tx.id;
+        document.getElementById('tx-date').value = tx.date;
+        document.getElementById('tx-amount').value = tx.amount;
+        document.getElementById('tx-desc').value = tx.description;
+        document.getElementById('tx-category').value = tx.category;
+        document.getElementById('tx-source').value = tx.source || '';
+        document.getElementById('tx-ref').value = tx.transactionId || '';
+      } else {
+        title.textContent = 'Add Expense';
+        document.getElementById('tx-form').reset();
+        document.getElementById('tx-id').value = '';
+        document.getElementById('tx-date').value = todayISO();
+      }
+      modal.classList.remove('hidden');
+    }
+
+    function closeTransactionModal() {
+      document.getElementById('tx-modal').classList.add('hidden');
+    }
+
+    function confirmDeleteTransaction(id) {
+      const tx = state.transactions.find(t => t.id === id);
+      if (!tx) return;
+      openConfirm('Delete Expense', `Delete "${tx.description}" (${formatINR(tx.amount)})?`, async () => {
+        await idbDelete('transactions', id);
+        await loadAppData();
+        refreshAllViews();
+        showToast('Expense deleted.');
+      });
+    }
+
+    // =========================================================================
+    // Event Wiring & Initialization
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', async () => {
+      await initDB();
+      await loadAppData();
+      refreshAllViews();
+
+      // Nav clicks
+      document.querySelectorAll('[data-nav]').forEach(btn => {
+        btn.addEventListener('click', () => navigateTo(btn.dataset.nav));
+      });
+
+      // Add Expense buttons
+      document.getElementById('sidebar-add-btn').addEventListener('click', () => openTransactionModal());
+      document.getElementById('header-add-btn').addEventListener('click', () => openTransactionModal());
+      document.getElementById('tx-modal-close').addEventListener('click', closeTransactionModal);
+      document.getElementById('tx-modal-cancel').addEventListener('click', closeTransactionModal);
+
+      // Auto-suggestion inside modal
+      document.getElementById('tx-desc').addEventListener('input', (e) => {
+        const sug = suggestCategory(e.target.value);
+        const sugEl = document.getElementById('tx-cat-suggestion');
+        if (sug && sug !== 'Other') {
+          sugEl.textContent = `Suggest: ${sug}`;
+          sugEl.classList.remove('hidden');
+          sugEl.onclick = () => { document.getElementById('tx-category').value = sug; };
+        } else {
+          sugEl.classList.add('hidden');
+        }
+      });
+
+      // Save transaction
+      document.getElementById('tx-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const existingId = document.getElementById('tx-id').value;
+        const tx = {
+          id: existingId || generateId(),
+          date: document.getElementById('tx-date').value,
+          amount: parseFloat(document.getElementById('tx-amount').value),
+          description: document.getElementById('tx-desc').value.trim(),
+          category: document.getElementById('tx-category').value,
+          source: document.getElementById('tx-source').value.trim(),
+          transactionId: document.getElementById('tx-ref').value.trim(),
+          createdAt: Date.now()
+        };
+        await idbPut('transactions', tx);
+        await loadAppData();
+        refreshAllViews();
+        closeTransactionModal();
+        showToast(existingId ? 'Expense updated.' : 'Expense added.');
+      });
+
+      // Confirm modal
+      document.getElementById('confirm-cancel').addEventListener('click', () => {
+        document.getElementById('confirm-modal').classList.add('hidden');
+        confirmCallback = null;
+      });
+      document.getElementById('confirm-ok').addEventListener('click', async () => {
+        document.getElementById('confirm-modal').classList.add('hidden');
+        if (confirmCallback) { await confirmCallback(); confirmCallback = null; }
+      });
+
+      // Filters
+      ['filter-search', 'filter-category', 'filter-from', 'filter-to', 'filter-min', 'filter-max', 'filter-sort'].forEach(id => {
+        document.getElementById(id).addEventListener('input', renderTransactionsTable);
+        document.getElementById(id).addEventListener('change', renderTransactionsTable);
+      });
+      document.getElementById('btn-clear-filters').addEventListener('click', () => {
+        ['filter-search', 'filter-category', 'filter-from', 'filter-to', 'filter-min', 'filter-max'].forEach(id => {
+          document.getElementById(id).value = '';
+        });
+        document.getElementById('filter-sort').value = 'date-desc';
+        renderTransactionsTable();
+      });
+
+      // Monthly Analysis selectors
+      document.getElementById('monthly-select-month').addEventListener('change', renderMonthlyAnalysis);
+      document.getElementById('monthly-select-year').addEventListener('change', renderMonthlyAnalysis);
+
+      // Cumulative selectors
+      ['cum-mode', 'cum-year', 'cum-month', 'cum-from', 'cum-to'].forEach(id => {
+        document.getElementById(id).addEventListener('change', renderCumulativeGraph);
+      });
+
+      // PDF Upload & Review actions
+      document.getElementById('pdfFileInput').addEventListener('change', handlePdfUpload);
+
+      // Import Tabs (PDF Upload vs Paste Statement Text)
+      const tabPdf = document.getElementById('tab-import-pdf');
+      const tabPaste = document.getElementById('tab-import-paste');
+      const panelPdf = document.getElementById('panel-import-pdf');
+      const panelPaste = document.getElementById('panel-import-paste');
+
+      tabPdf.addEventListener('click', () => {
+        panelPdf.classList.remove('hidden');
+        panelPaste.classList.add('hidden');
+        tabPdf.className = 'px-3.5 py-1.5 text-xs font-bold rounded-lg bg-white text-ledger-700 shadow-sm transition-colors';
+        tabPaste.className = 'px-3.5 py-1.5 text-xs font-semibold rounded-lg text-gray-600 hover:text-gray-900 transition-colors';
+      });
+      tabPaste.addEventListener('click', () => {
+        panelPaste.classList.remove('hidden');
+        panelPdf.classList.add('hidden');
+        tabPaste.className = 'px-3.5 py-1.5 text-xs font-bold rounded-lg bg-white text-ledger-700 shadow-sm transition-colors';
+        tabPdf.className = 'px-3.5 py-1.5 text-xs font-semibold rounded-lg text-gray-600 hover:text-gray-900 transition-colors';
+      });
+
+      // Drag & Drop support on PDF dropzone
+      const dropzone = document.getElementById('pdf-dropzone');
+      ['dragenter', 'dragover'].forEach(evtName => {
+        dropzone.addEventListener(evtName, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          dropzone.classList.add('dropzone-active');
+        });
+      });
+      ['dragleave', 'drop'].forEach(evtName => {
+        dropzone.addEventListener(evtName, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          dropzone.classList.remove('dropzone-active');
+        });
+      });
+      dropzone.addEventListener('drop', (e) => {
+        const dropped = Array.from(e.dataTransfer.files || []).filter(f => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
+        if (dropped.length > 0) {
+          processPdfFiles(dropped);
+        } else {
+          showToast('Please drop valid PDF statement file(s).', 'warning');
+        }
+      });
+
+      // Paste statement buttons
+      document.getElementById('btn-paste-parse').addEventListener('click', handlePasteStatementParse);
+      document.getElementById('btn-paste-clear').addEventListener('click', () => {
+        document.getElementById('paste-statement-input').value = '';
+      });
+
+      document.getElementById('btn-review-select-all').addEventListener('click', () => {
+        state.pdfDrafts.forEach(d => d.importChecked = true);
+        renderPdfReview(0);
+      });
+      document.getElementById('btn-review-deselect-all').addEventListener('click', () => {
+        state.pdfDrafts.forEach(d => d.importChecked = false);
+        renderPdfReview(0);
+      });
+      document.getElementById('btn-review-cancel').addEventListener('click', () => {
+        state.pdfDrafts = [];
+        document.getElementById('pdf-review-card').classList.add('hidden');
+      });
+      document.getElementById('btn-import-selected').addEventListener('click', importSelectedDrafts);
+
+      // Budgets
+      document.getElementById('btn-save-overall-budget').addEventListener('click', async () => {
+        state.budgets.overall = Math.max(0, parseFloat(document.getElementById('input-overall-budget').value) || 0);
+        await idbPut('settings', { key: 'budgets', value: state.budgets });
+        renderBudgets();
+        showToast('Overall monthly budget saved.');
+      });
+      document.getElementById('btn-save-cat-budgets').addEventListener('click', async () => {
+        document.querySelectorAll('[data-cat-budget]').forEach(el => {
+          state.budgets.categories[el.dataset.catBudget] = Math.max(0, parseFloat(el.value) || 0);
+        });
+        await idbPut('settings', { key: 'budgets', value: state.budgets });
+        renderBudgets();
+        showToast('Category budgets saved.');
+      });
+
+      // Add Category
+      document.getElementById('form-add-category').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = document.getElementById('input-new-category').value.trim();
+        if (!name) return;
+        if (state.categories.some(c => c.toLowerCase() === name.toLowerCase())) {
+          showToast('Category already exists.', 'warning');
+          return;
+        }
+        state.categories.push(name);
+        await idbPut('settings', { key: 'categories', value: state.categories });
+        document.getElementById('input-new-category').value = '';
+        refreshAllViews();
+        showToast('Category added.');
+      });
+
+      // Exports & Backup
+      document.getElementById('btn-export-filtered-csv').addEventListener('click', () => {
+        exportCSV(getFilteredTransactions(), `red-ledger-filtered-${todayISO()}.csv`);
+      });
+      document.getElementById('btn-export-all-csv').addEventListener('click', () => {
+        exportCSV(state.transactions, `red-ledger-all-${todayISO()}.csv`);
+      });
+      document.getElementById('btn-backup-json').addEventListener('click', () => {
+        const payload = {
+          app: 'RED LEDGER',
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          transactions: state.transactions,
+          categories: state.categories,
+          budgets: state.budgets
+        };
+        downloadFile(JSON.stringify(payload, null, 2), `red-ledger-backup-${todayISO()}.json`, 'application/json');
+        showToast('JSON backup downloaded.');
+      });
+      document.getElementById('input-restore-json').addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        try {
+          const data = JSON.parse(await file.text());
+          if (Array.isArray(data.transactions)) {
+            for (const tx of data.transactions) {
+              if (tx.id && tx.date && tx.amount) await idbPut('transactions', tx);
+            }
+          }
+          if (Array.isArray(data.categories) && data.categories.length) {
+            await idbPut('settings', { key: 'categories', value: data.categories });
+          }
+          if (data.budgets) {
+            await idbPut('settings', { key: 'budgets', value: data.budgets });
+          }
+          await loadAppData();
+          refreshAllViews();
+          showToast('Backup restored successfully.');
+        } catch (err) {
+          showToast('Invalid backup JSON file.', 'error');
+        } finally {
+          e.target.value = '';
+        }
+      });
+
+      // Clear All Data
+      document.getElementById('btn-clear-all-data').addEventListener('click', () => {
+        openConfirm('Clear All Data', 'This will permanently delete all transactions and budgets stored in this browser.', async () => {
+          await idbClear('transactions');
+          state.budgets = { overall: 0, categories: {} };
+          await idbPut('settings', { key: 'budgets', value: state.budgets });
+          await loadAppData();
+          refreshAllViews();
+          showToast('All data cleared.');
+        });
+      });
+    });
+  </script>
+</body>
+</html>
+```
